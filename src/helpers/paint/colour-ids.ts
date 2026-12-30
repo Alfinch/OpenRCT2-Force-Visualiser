@@ -1,7 +1,7 @@
-export const colourIds: { [key: string]: number } = {
+export const colourIds = {
   grey: 1,
   brightGreen: 14,
   yellow: 18,
   brightRed: 28,
-  transparent: 54,
+  invisible: 54,
 };

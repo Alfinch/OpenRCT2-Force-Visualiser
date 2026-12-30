@@ -1,8 +1,8 @@
 import { OpenWindow } from "openrct2-flexui";
-import { openMainWindow } from "./main-window/open-main-window";
 import { onNextTick } from "./helpers/misc";
-import { openVisualiseWindow } from "./visualise-window";
+import { openMainWindow } from "./main-window";
 import { VisualisationSettings } from "./models";
+import { openVisualiseWindow } from "./visualise-window";
 
 registerPlugin({
   name: "Force visualiser",
@@ -15,27 +15,32 @@ registerPlugin({
   main: main,
 });
 
+/**
+ * Only one window is open at a time, as visualising a ride twice would lose its original colours
+ */
+let currentWindow: OpenWindow | undefined;
+
 function main() {
   ui.registerMenuItem("Force visualiser", () => {
-    openMainWindow(null, onMainWindowClose, onVisualise);
+    if (currentWindow?.isOpen()) {
+      currentWindow.focus();
+    } else if (network.mode !== "none") {
+      ui.showError("Force visualiser", "Not available in multiplayer");
+    } else {
+      showMainWindow();
+    }
   });
 }
 
-function onMainWindowClose(
-  _mainWindow: OpenWindow,
-  _setttings: VisualisationSettings
-) {
-  // Do nothing
+function showMainWindow(settings?: VisualisationSettings) {
+  currentWindow = openMainWindow(settings, (newSettings) => {
+    currentWindow?.close();
+    onNextTick(() => showVisualiseWindow(newSettings));
+  });
 }
 
-function onVisualise(
-  mainWindow: OpenWindow,
-  settings: VisualisationSettings
-) {
-  mainWindow.close();
-  onNextTick(() => openVisualiseWindow(settings, onVisualiseWindowClose));
-}
-
-function onVisualiseWindowClose(settings: VisualisationSettings) {
-  onNextTick(() => openMainWindow(settings, onMainWindowClose, onVisualise));
+function showVisualiseWindow(settings: VisualisationSettings) {
+  currentWindow = openVisualiseWindow(settings, () =>
+    onNextTick(() => showMainWindow(settings))
+  );
 }

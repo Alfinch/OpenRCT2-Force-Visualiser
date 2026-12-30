@@ -10,16 +10,15 @@
   },
   "devDependencies": {
     "@openrct2/types": "0.5.8-dev.132.20261224181211",
-    "@rollup/plugin-node-resolve": "^15.0.1",
-    "@rollup/plugin-terser": "^0.4.0",
-    "@rollup/plugin-typescript": "^11.0.0",
-    "nodemon": "^2.0.22",
-    "rollup": "^3.15.0",
-    "tslib": "^2.5.0"
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "nodemon": "^3.1.15",
+    "rollup": "^5.2.1",
+    "tslib": "^2.9.1",
+    "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@types/lodash-es": "^4.17.12",
-    "lodash-es": "^4.17.21",
     "openrct2-flexui": "0.1.0-prerelease.23"
   }
 }

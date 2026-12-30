@@ -20,16 +20,14 @@ export class ForceThresholdController {
       this.positiveVertical,
       this.negativeVertical,
       (lateral, positiveVertical, negativeVertical) => {
-        return <ForceThreshold>{
-          lateral,
-          positiveVertical,
-          negativeVertical,
-        };
+        return { lateral, positiveVertical, negativeVertical };
       }
     );
   }
 
-  getModel(): ForceThreshold {
-    return this.forceThreshold.get();
+  set(values: ForceThreshold): void {
+    this.lateral.set(values.lateral);
+    this.positiveVertical.set(values.positiveVertical);
+    this.negativeVertical.set(values.negativeVertical);
   }
 }

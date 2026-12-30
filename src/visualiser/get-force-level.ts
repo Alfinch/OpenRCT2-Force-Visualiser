@@ -1,51 +1,32 @@
-import { ForceThresholds, VisualisationMode } from "../models";
+import { ForceThreshold, ForceThresholds, VisualisationMode } from "../models";
 import { ForceLevel } from "./force-level";
 
 export function getForceLevel(
   force: GForces,
   thresholds: ForceThresholds,
-  visualisationMode: VisualisationMode
+  mode: VisualisationMode
 ): ForceLevel {
-  const includeLaterals =
-    visualisationMode === VisualisationMode.All ||
-    visualisationMode === VisualisationMode.Lateral;
-  const includeVerticals =
-    visualisationMode === VisualisationMode.All ||
-    visualisationMode === VisualisationMode.Vertical;
-
-  let forceLevel: ForceLevel = 1;
-
-  if (
-    includeLaterals &&
-    (force.lateralG > thresholds.moderate.lateral ||
-      force.lateralG < -thresholds.moderate.lateral)
-  ) {
-    forceLevel = 2;
+  if (exceedsThreshold(force, thresholds.excessive, mode)) {
+    return 3;
   }
-
-  if (
-    includeVerticals &&
-    (force.verticalG > thresholds.moderate.positiveVertical ||
-      force.verticalG < thresholds.moderate.negativeVertical)
-  ) {
-    forceLevel = 2;
+  if (exceedsThreshold(force, thresholds.moderate, mode)) {
+    return 2;
   }
+  return 1;
+}
 
-  if (
-    includeLaterals &&
-    (force.lateralG > thresholds.excessive.lateral ||
-      force.lateralG < -thresholds.excessive.lateral)
-  ) {
-    forceLevel = 3;
-  }
+function exceedsThreshold(
+  { lateralG, verticalG }: GForces,
+  threshold: ForceThreshold,
+  mode: VisualisationMode
+): boolean {
+  const exceedsLateral = Math.abs(lateralG) > threshold.lateral;
+  const exceedsVertical =
+    verticalG > threshold.positiveVertical ||
+    verticalG < threshold.negativeVertical;
 
-  if (
-    includeVerticals &&
-    (force.verticalG > thresholds.excessive.positiveVertical ||
-      force.verticalG < thresholds.excessive.negativeVertical)
-  ) {
-    forceLevel = 3;
-  }
-
-  return forceLevel;
+  return (
+    (mode !== VisualisationMode.Vertical && exceedsLateral) ||
+    (mode !== VisualisationMode.Lateral && exceedsVertical)
+  );
 }

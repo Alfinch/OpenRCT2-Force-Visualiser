@@ -1,119 +1,126 @@
 import {
-  window,
-  label,
-  viewport,
+  button,
   checkbox,
-  twoway,
-  store,
   compute,
   horizontal,
-  button,
+  label,
+  OpenWindow,
+  store,
+  twoway,
+  viewport,
+  window,
 } from "openrct2-flexui";
-import { getTrain, lowercaseFirstLetter, onNextTick } from "../helpers/misc";
+import { lowercaseFirstLetter, onNextTick } from "../helpers/misc";
 import { VisualisationSettings } from "../models";
 import { visualiseForces } from "../visualiser";
 
 export function openVisualiseWindow(
   settings: VisualisationSettings,
-  onClose: (settings: VisualisationSettings) => void
-) {
-  const interval = visualiseForces(settings);
-
-  const eventListener = context.subscribe(
-    "action.execute",
-    (e: GameActionEventArgs) => {
-      if (e.action === "ridedemolish") {
-        // Closing the window disposes of this hook, which isn't safe to do from inside its own callback
-        onNextTick(() => visualiseWindow.close());
-      }
-    }
-  );
+  onClose: () => void
+): OpenWindow {
+  const ride = settings.selectedRide;
+  const { maxCarsInTrain, zeroCars } = ride.object;
+  const vehicleString = maxCarsInTrain - zeroCars > 1 ? "train" : "car";
+  const modeString = lowercaseFirstLetter(settings.visualisationMode);
 
   const showViewport = store(true);
+  const trains = store(getTrains(ride));
+  const selectedIndex = store(0);
 
-  const vehicleString =
-    settings.selectedRide.object.maxCarsInTrain -
-      settings.selectedRide.object.zeroCars >
-    1
-      ? "train"
-      : "car";
-  const allVehicles = settings.selectedRide.vehicles.map(
-    (v) => getTrain(v)[0].id
+  const selectedTrain = compute(
+    trains,
+    selectedIndex,
+    (ids, index) => ids[index]
   );
-  const selectedVehicleIndex = store(0);
-  const selectedVehicle = compute(
-    selectedVehicleIndex,
-    (index) => allVehicles[index]
+  const description = compute(trains, selectedIndex, (ids, index) =>
+    ids.length > 0
+      ? `Visualising ${modeString} for ${vehicleString} ${index + 1}`
+      : `No ${vehicleString}s are running`
+  );
+  const viewportVisibility = compute(showViewport, (show) =>
+    show ? "visible" : "none"
+  );
+  const buttonVisibility = compute(showViewport, trains, (show, ids) =>
+    show && ids.length > 1 ? "visible" : "none"
   );
 
-  const visualisingDescription = compute(
-    selectedVehicleIndex,
-    (index) =>
-      `Visualising ${lowercaseFirstLetter(
-        settings.visualisationMode
-      )} for ${vehicleString} ${index + 1}`
-  );
+  function selectTrain(offset: number) {
+    const count = trains.get().length;
+    selectedIndex.set((selectedIndex.get() + offset + count) % count);
+  }
+
+  /**
+   * Trains are replaced when the ride is closed and reopened
+   */
+  function refreshTrains() {
+    const newTrains = getTrains(ride);
+    if (newTrains.join() !== trains.get().join()) {
+      if (selectedIndex.get() >= newTrains.length) {
+        selectedIndex.set(0);
+      }
+      trains.set(newTrains);
+    }
+  }
+
+  const visualisation = visualiseForces(settings);
+
+  const demolishHook = context.subscribe("action.execute", (e) => {
+    const args = e.args as RideDemolishArgs;
+    if (
+      e.action === "ridedemolish" &&
+      args.ride === ride.id &&
+      args.modifyType === 0
+    ) {
+      // Closing the window disposes of this hook, which isn't safe to do from inside its own callback
+      onNextTick(() => visualiseWindow.close());
+    }
+  });
 
   const visualiseWindow = window({
     title: "Force visualiser",
     width: 280,
     height: "auto",
     content: [
-      label({
-        text: `${settings.selectedRide.name}`,
-      }),
-      label({
-        text: visualisingDescription /* for ${
-          settings.selectedCar === -1
-            ? "all cars"
-            : "car " + (settings.selectedCar + 1).toString(10)
-        }`*/,
-      }),
+      label({ text: ride.name }),
+      label({ text: description }),
       checkbox({
         text: "Show viewport",
         isChecked: twoway(showViewport),
       }),
       viewport({
-        target: selectedVehicle,
-        visibility: compute(showViewport, (checked) =>
-          checked ? "visible" : "none"
-        ),
+        target: selectedTrain,
+        visibility: viewportVisibility,
         height: 210,
       }),
-      horizontal({
-        content: [
-          button({
-            text: `Previous ${vehicleString}`,
-            height: 21,
-            visibility: compute(showViewport, (checked) =>
-              checked && allVehicles.length > 1 ? "visible" : "none"
-            ),
-            onClick: () => {
-              selectedVehicleIndex.set(
-                (selectedVehicleIndex.get() - 1 + allVehicles.length) %
-                  allVehicles.length
-              );
-            },
-          }),
-          button({
-            text: `Next ${vehicleString}`,
-            height: 21,
-            visibility: compute(showViewport, (checked) =>
-              checked && allVehicles.length > 1 ? "visible" : "none"
-            ),
-            onClick: () => {
-              selectedVehicleIndex.set(
-                (selectedVehicleIndex.get() + 1) % allVehicles.length
-              );
-            },
-          }),
-        ],
-      }),
+      horizontal([
+        button({
+          text: `Previous ${vehicleString}`,
+          height: 21,
+          visibility: buttonVisibility,
+          onClick: () => selectTrain(-1),
+        }),
+        button({
+          text: `Next ${vehicleString}`,
+          height: 21,
+          visibility: buttonVisibility,
+          onClick: () => selectTrain(1),
+        }),
+      ]),
     ],
+    onUpdate: refreshTrains,
     onClose: () => {
-      interval.dispose();
-      eventListener?.dispose();
-      onClose(settings);
+      demolishHook?.dispose();
+      visualisation.dispose();
+      onClose();
     },
   }).open();
+
+  return visualiseWindow;
+}
+
+/**
+ * Get the front car IDs of all trains on the ride. A closed ride can still list trains which no longer exist.
+ */
+function getTrains(ride: Ride): number[] {
+  return ride.vehicles.filter((id) => map.getEntity(id) != null);
 }

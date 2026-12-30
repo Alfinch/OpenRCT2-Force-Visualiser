@@ -1,87 +1,86 @@
-import { getTrain, positionToKey } from "../helpers/misc";
+import { onNextTick } from "../helpers/misc";
 import {
-  saveColourSchemes,
-  overrideColourSchemes,
-  removeAlternateColourSchemes,
-  restoreColourSchemes,
-  paintTrackSegment,
+  getForceColourSchemes,
+  paintTrackPiece,
+  replaceRideColours,
 } from "../helpers/paint";
-import { getIndexOfTrackElement } from "../helpers/track";
 import { VisualisationSettings } from "../models";
 import { ForceLevel } from "./force-level";
 import { getForceLevel } from "./get-force-level";
 
+/**
+ * Colour the track of a ride by the highest forces experienced by the front car of each train
+ * @returns A disposable which stops the visualisation and restores the original colours of the ride
+ */
 export function visualiseForces(settings: VisualisationSettings): IDisposable {
-  saveColourSchemes(settings.selectedRide);
-  overrideColourSchemes(settings.selectedRide, settings.colours);
-  removeAlternateColourSchemes(settings.selectedRide);
+  const { selectedRide: ride, thresholds, visualisationMode } = settings;
+  const forceLevels: { [trackPieceKey: string]: ForceLevel } = {};
 
-  let trackSegmentForces: { [key: string]: ForceLevel } = {};
-
-  // Get all selected cars on the ride
-  const cars = settings.selectedRide.vehicles.map(
-    (zeroCarId) => getTrain(zeroCarId)[0]
+  // The colours which aren't currently shown: the original colours while visualising, and the visualisation while
+  // the original colours are temporarily restored
+  let hiddenColours = replaceRideColours(
+    ride,
+    {
+      colourSchemes: getForceColourSchemes(settings.colours),
+      elementColourSchemes: {},
+    },
+    0
   );
+  let visualising = true;
 
-  const interval = context.subscribe("interval.tick", () => {
-    cars.forEach((car) => {
-      // These are null if the car no longer exists, e.g. because the ride was closed or demolished
-      if (car.gForces == null || car.trackLocation == null) {
-        return;
+  function setVisualising(value: boolean) {
+    // The ride may have been demolished
+    if (visualising !== value && map.getRide(ride.id) != null) {
+      hiddenColours = replaceRideColours(ride, hiddenColours);
+      visualising = value;
+    }
+  }
+
+  function updateTrain(carId: number) {
+    const car = map.getEntity(carId) as Car | null;
+    const location = car?.trackLocation;
+    if (car == null || location == null) {
+      return;
+    }
+
+    const forceLevel = getForceLevel(
+      car.gForces,
+      thresholds,
+      visualisationMode
+    );
+    const { x, y, z, direction, trackType } = location;
+    const key = [x, y, z, direction, trackType].join();
+
+    if (forceLevel > (forceLevels[key] ?? 0)) {
+      forceLevels[key] = forceLevel;
+      paintTrackPiece(location, forceLevel);
+    }
+  }
+
+  const tickHook = context.subscribe("interval.tick", () => {
+    if (visualising) {
+      // Trains are replaced when the ride is closed and reopened, so look them up every time
+      ride.vehicles.forEach(updateTrain);
+    }
+  });
+
+  // Make sure the visualisation never ends up in a saved game
+  let disposed = false;
+  const saveHook = context.subscribe("map.save", () => {
+    setVisualising(false);
+    onNextTick(() => {
+      if (!disposed) {
+        setVisualising(true);
       }
-
-      let forceLevel = getForceLevel(
-        car.gForces,
-        settings.thresholds,
-        settings.visualisationMode
-      );
-
-      const key = positionToKey(car.trackLocation);
-      let savedForceLevel = trackSegmentForces[key];
-      if (savedForceLevel != null) {
-        if (savedForceLevel > forceLevel) {
-          forceLevel = savedForceLevel;
-        } else if (savedForceLevel < forceLevel) {
-          trackSegmentForces[key] = forceLevel;
-        }
-        if (savedForceLevel === forceLevel) {
-          return;
-        }
-      } else {
-        trackSegmentForces[key] = forceLevel;
-      }
-
-      const tile = map.getTile(
-        car.trackLocation.x / 32,
-        car.trackLocation.y / 32
-      );
-      const trackIndex = getIndexOfTrackElement(tile, car.trackLocation.z);
-      const trackIterator = map.getTrackIterator(car.trackLocation, trackIndex);
-
-      if (!trackIterator) {
-        throw new Error(
-          `Could not find track iterator at x: ${car.trackLocation.x}, y: ${car.trackLocation.y}, z: ${car.trackLocation.z}, d: ${car.trackLocation.direction}`
-        );
-      }
-
-      if (!trackIterator.segment) {
-        throw new Error(
-          `Could not find track segment at x: ${car.trackLocation.x}, y: ${car.trackLocation.y}, z: ${car.trackLocation.z}, d: ${car.trackLocation.direction}`
-        );
-      }
-
-      paintTrackSegment(
-        trackIterator.position,
-        trackIterator.segment,
-        forceLevel
-      );
     });
   });
 
-  return <IDisposable>{
+  return {
     dispose() {
-      interval?.dispose();
-      restoreColourSchemes(settings.selectedRide);
+      disposed = true;
+      tickHook?.dispose();
+      saveHook?.dispose();
+      setVisualising(false);
     },
   };
 }

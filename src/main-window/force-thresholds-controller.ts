@@ -1,23 +1,27 @@
 import { Store, compute } from "openrct2-flexui";
 import { ForceThresholds } from "../models";
-import { cloneDeep, merge } from "lodash-es";
-import { deepFreeze } from "../helpers/misc";
 import { ForceThresholdController } from "./force-threshold-controller";
 
 const SAVED_FORCE_THRESHOLDS_KEY = "forceVisualiser.forceThresholds";
 
-const defaultValues = deepFreeze(<ForceThresholds>{
+/**
+ * Based on where forces start to matter in OpenRCT2's source code (RideRatings.cpp and Vehicle.TrackMotion.cpp):
+ * - Lateral: above 1.5G adds no more excitement and can derail cars without upstop wheels, above 2.8G is penalised
+ * - Negative vertical: -0.8G can derail cars without upstop wheels, beyond -2.5G adds no more excitement
+ * - Positive vertical: has no cut-off points, so these are a matter of judgement
+ */
+const defaultValues: Readonly<ForceThresholds> = {
   moderate: {
-    lateral: 140,
+    lateral: 150,
     positiveVertical: 250,
-    negativeVertical: -100,
+    negativeVertical: -80,
   },
   excessive: {
     lateral: 280,
     positiveVertical: 500,
-    negativeVertical: -200,
+    negativeVertical: -250,
   },
-});
+};
 
 export class ForceThresholdsController implements IDisposable {
   moderate: ForceThresholdController;
@@ -28,33 +32,32 @@ export class ForceThresholdsController implements IDisposable {
 
   constructor(initialValues?: Partial<ForceThresholds>) {
     // Initial values override saved values, and saved values override defaults
-    let forceThresholds: ForceThresholds = cloneDeep(defaultValues);
-    if (context.sharedStorage.has(SAVED_FORCE_THRESHOLDS_KEY)) {
-      forceThresholds = context.sharedStorage.get<ForceThresholds>(
-        SAVED_FORCE_THRESHOLDS_KEY
-      ) as ForceThresholds;
-    }
-    if (initialValues != null) {
-      forceThresholds = merge(forceThresholds, initialValues);
-    }
+    const savedValues = context.sharedStorage.get<Partial<ForceThresholds>>(
+      SAVED_FORCE_THRESHOLDS_KEY
+    );
 
     // Create child models
-    this.moderate = new ForceThresholdController(forceThresholds.moderate);
-    this.excessive = new ForceThresholdController(forceThresholds.excessive);
+    this.moderate = new ForceThresholdController({
+      ...defaultValues.moderate,
+      ...savedValues?.moderate,
+      ...initialValues?.moderate,
+    });
+    this.excessive = new ForceThresholdController({
+      ...defaultValues.excessive,
+      ...savedValues?.excessive,
+      ...initialValues?.excessive,
+    });
 
     // Create a computed store that combines the individual stores
     this.forceThresholds = compute(
       this.moderate.forceThreshold,
       this.excessive.forceThreshold,
       (moderate, excessive) => {
-        return <ForceThresholds>{
-          moderate,
-          excessive,
-        };
+        return { moderate, excessive };
       }
     );
 
-    // Save the force colours to shared storage whenever they change
+    // Save the force thresholds to shared storage whenever they change
     this.unsubscribe = this.forceThresholds.subscribe((forceThresholds) => {
       context.sharedStorage.set(SAVED_FORCE_THRESHOLDS_KEY, forceThresholds);
     });
@@ -65,17 +68,8 @@ export class ForceThresholdsController implements IDisposable {
   }
 
   reset(): void {
-    this.moderate.lateral.set(defaultValues.moderate.lateral);
-    this.moderate.positiveVertical.set(defaultValues.moderate.positiveVertical);
-    this.moderate.negativeVertical.set(defaultValues.moderate.negativeVertical);
-
-    this.excessive.lateral.set(defaultValues.excessive.lateral);
-    this.excessive.positiveVertical.set(
-      defaultValues.excessive.positiveVertical
-    );
-    this.excessive.negativeVertical.set(
-      defaultValues.excessive.negativeVertical
-    );
+    this.moderate.set(defaultValues.moderate);
+    this.excessive.set(defaultValues.excessive);
   }
 
   dispose(): void {

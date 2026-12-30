@@ -14,29 +14,16 @@ import {
   window,
 } from "openrct2-flexui";
 import { formatGForce } from "../helpers/misc";
-import { VisualisationMode, VisualisationSettings } from "../models";
+import { visualisationModes, VisualisationSettings } from "../models";
 import { MainWindowController } from "./main-window-controller";
 
 export function openMainWindow(
-  visualisationSettings: VisualisationSettings | null,
-  onClose: (
-    window: OpenWindow,
-    visualisationSettings: VisualisationSettings
-  ) => void,
-  onVisualise: (
-    window: OpenWindow,
-    visualisationSettings: VisualisationSettings
-  ) => void
-) {
-  const visualisationModes = [
-    VisualisationMode.All,
-    VisualisationMode.Vertical,
-    VisualisationMode.Lateral,
-  ];
+  settings: VisualisationSettings | undefined,
+  onVisualise: (settings: VisualisationSettings) => void
+): OpenWindow {
+  const controller = new MainWindowController(settings);
 
-  const controller = new MainWindowController(visualisationSettings ?? {});
-
-  const mainWindow: OpenWindow = window({
+  return window({
     title: "Force visualiser",
     width: 280,
     height: "auto",
@@ -169,7 +156,7 @@ export function openMainWindow(
       button({
         text: "Visualise forces",
         height: 42,
-        onClick: () => onVisualise(mainWindow, controller.getModel()),
+        onClick: () => onVisualise(controller.getModel()),
         disabled: compute(
           controller.selectedRideIndex,
           (selectedRide) => selectedRide === -1
@@ -178,14 +165,9 @@ export function openMainWindow(
       button({
         text: "Reset to defaults",
         height: 21,
-        onClick: () => {
-          controller.reset();
-        },
+        onClick: () => controller.reset(),
       }),
     ],
-    onClose: () => {
-      onClose(mainWindow, controller.getModel());
-      controller.dispose();
-    },
+    onClose: () => controller.dispose(),
   }).open();
 }

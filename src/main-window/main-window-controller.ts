@@ -1,15 +1,18 @@
 import { Store, WritableStore, compute, store } from "openrct2-flexui";
-import { VisualisationMode, VisualisationSettings } from "../models";
-import { cloneDeep, merge } from "lodash-es";
-import { deepFreeze } from "../helpers/misc";
+import {
+  VisualisationMode,
+  visualisationModes,
+  VisualisationSettings,
+} from "../models";
 import { ForceColoursController } from "./force-colours-controller";
 import { ForceThresholdsController } from "./force-thresholds-controller";
+import { onNextTick } from "../helpers/misc";
 import { isTrackedRide } from "../helpers/track";
-import { visualisationModes } from "../models/visualisation-mode";
 
-const defaultValues = deepFreeze(<VisualisationSettings>{
-  visualisationMode: VisualisationMode.All,
-});
+/**
+ * Actions which change the list of rides
+ */
+const rideListActions = ["ridecreate", "ridedemolish", "ridesetname"];
 
 export class MainWindowController implements IDisposable {
   trackedRides: WritableStore<Ride[]>;
@@ -24,21 +27,23 @@ export class MainWindowController implements IDisposable {
   colours: ForceColoursController;
   thresholds: ForceThresholdsController;
 
-  constructor(initialValues?: Partial<VisualisationSettings>) {
-    let settings: VisualisationSettings = merge(
-      cloneDeep(defaultValues),
-      initialValues
-    );
+  private actionHook: IDisposable | null;
+  private disposed = false;
 
+  constructor(settings?: VisualisationSettings) {
     this.trackedRides = store(map.rides.filter(isTrackedRide));
     this.trackedRideNames = compute(this.trackedRides, (rides) =>
       rides.map((ride) => ride.name)
     );
 
-    this.selectedRideIndex = store(this.indexOfRide(settings.selectedRide));
+    this.selectedRideIndex = store(
+      this.indexOfRide(settings?.selectedRide.id)
+    );
 
     this.visualisationModeIndex = store(
-      visualisationModes.indexOf(settings.visualisationMode)
+      visualisationModes.indexOf(
+        settings?.visualisationMode ?? VisualisationMode.All
+      )
     );
     this.visualisationMode = compute(
       this.visualisationModeIndex,
@@ -53,17 +58,34 @@ export class MainWindowController implements IDisposable {
       (visualisationMode) => visualisationMode === VisualisationMode.Lateral
     );
 
-    this.colours = new ForceColoursController(settings.colours);
-    this.thresholds = new ForceThresholdsController(settings.thresholds);
+    this.colours = new ForceColoursController(settings?.colours);
+    this.thresholds = new ForceThresholdsController(settings?.thresholds);
+
+    this.actionHook = context.subscribe("action.execute", ({ action }) => {
+      if (rideListActions.indexOf(action) !== -1) {
+        onNextTick(() => this.refreshRides());
+      }
+    });
   }
 
-  private indexOfRide(ride: Ride): number {
-    if (ride == null) return -1;
+  /**
+   * Update the list of rides, keeping the same ride selected if it still exists
+   */
+  private refreshRides(): void {
+    if (this.disposed) {
+      return;
+    }
 
+    const selectedRideId = this.getSelectedRide()?.id;
+    this.trackedRides.set(map.rides.filter(isTrackedRide));
+    this.selectedRideIndex.set(this.indexOfRide(selectedRideId));
+  }
+
+  private indexOfRide(rideId: number | undefined): number {
     const trackedRides = this.trackedRides.get();
 
     for (let i = 0; i < trackedRides.length; i++) {
-      if (trackedRides[i].id === ride.id) {
+      if (trackedRides[i].id === rideId) {
         return i;
       }
     }
@@ -90,13 +112,15 @@ export class MainWindowController implements IDisposable {
   }
 
   reset(): void {
-    this.selectedRideIndex.set(0);
+    this.selectedRideIndex.set(this.trackedRides.get().length > 0 ? 0 : -1);
     this.visualisationModeIndex.set(0);
     this.colours.reset();
     this.thresholds.reset();
   }
 
-  dispose() {
+  dispose(): void {
+    this.disposed = true;
+    this.actionHook?.dispose();
     this.colours.dispose();
     this.thresholds.dispose();
   }

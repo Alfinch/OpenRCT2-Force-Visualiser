@@ -3,7 +3,7 @@
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true,
 		"module": "ES2020",
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"noFallthroughCasesInSwitch": true,
 		"noImplicitAny": true,
 		"noImplicitOverride": true,
@@ -11,10 +11,9 @@
 		"noImplicitThis": true,
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
-		"outDir": "out",
 		"strict": true,
-		"target": "es5",
-		"lib": [ "es5" ],
+		"target": "es2020",
+		"lib": [ "es2020" ],
 		"types": [ "@openrct2/types" ]
 	},
 	"include": [

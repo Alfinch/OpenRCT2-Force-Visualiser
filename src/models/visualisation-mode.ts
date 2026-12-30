@@ -4,8 +4,8 @@ export enum VisualisationMode {
   Lateral = "Lateral Gs",
 }
 
-export const visualisationModes = Object.freeze([
+export const visualisationModes: VisualisationMode[] = [
   VisualisationMode.All,
   VisualisationMode.Vertical,
   VisualisationMode.Lateral,
-]);
+];

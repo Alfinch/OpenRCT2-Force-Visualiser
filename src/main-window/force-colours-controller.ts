@@ -1,17 +1,15 @@
 import { WritableStore, Store, store, compute } from "openrct2-flexui";
 import { ForceColours } from "../models";
 import { colourIds } from "../helpers/paint";
-import { cloneDeep, merge } from "lodash-es";
-import { deepFreeze } from "../helpers/misc";
 
 const SAVED_FORCE_COLOURS_KEY = "forceVisualiser.forceColours";
 
-const defaultValues = deepFreeze(<ForceColours>{
+const defaultValues: Readonly<ForceColours> = {
   low: colourIds.brightGreen,
   moderate: colourIds.yellow,
   excessive: colourIds.brightRed,
   hideSupports: false,
-});
+};
 
 export class ForceColoursController implements IDisposable {
   low: WritableStore<number>;
@@ -24,15 +22,13 @@ export class ForceColoursController implements IDisposable {
 
   constructor(initialValues?: Partial<ForceColours>) {
     // Initial values override saved values, and saved values override defaults
-    let forceColours: ForceColours = cloneDeep(defaultValues);
-    if (context.sharedStorage.has(SAVED_FORCE_COLOURS_KEY)) {
-      forceColours = context.sharedStorage.get<ForceColours>(
+    const forceColours: ForceColours = {
+      ...defaultValues,
+      ...context.sharedStorage.get<Partial<ForceColours>>(
         SAVED_FORCE_COLOURS_KEY
-      ) as ForceColours;
-    }
-    if (initialValues != null) {
-      forceColours = merge(forceColours, initialValues);
-    }
+      ),
+      ...initialValues,
+    };
 
     // Create stores for the model
     this.low = store<number>(forceColours.low);
@@ -47,12 +43,7 @@ export class ForceColoursController implements IDisposable {
       this.excessive,
       this.hideSupports,
       (low, moderate, excessive, hideSupports) => {
-        return <ForceColours>{
-          low,
-          moderate,
-          excessive,
-          hideSupports,
-        };
+        return { low, moderate, excessive, hideSupports };
       }
     );
 

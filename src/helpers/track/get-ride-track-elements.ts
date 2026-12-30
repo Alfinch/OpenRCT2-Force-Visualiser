@@ -1,32 +1,48 @@
-import { TrackElementPosition } from "./track-element-position";
+export interface RideTrackElement {
+  /** Identifies the element for as long as the track isn't rebuilt */
+  key: string;
+  element: TrackElement;
+}
 
 /**
- * Get all track elements for a given tracked ride
+ * Get all track elements for a given tracked ride. This searches the whole map, so avoid calling it often.
+ *
+ * Don't hold on to the returned elements, as they are invalidated when the map changes.
  * @param ride The ride to get the track elements for
  * @returns The track elements for the ride
  */
-export function getRideTrackElements(ride: Ride): TrackElementPosition[] {
-  const elements: TrackElementPosition[] = [];
+export function getRideTrackElements(ride: Ride): RideTrackElement[] {
+  const elements: RideTrackElement[] = [];
+  const rideId = ride.id;
+  const { x: width, y: height } = map.size;
 
-  // Iterate over all tiles in the map
-  for (var y = 0; y < map.size.y; y++) {
-    for (var x = 0; x < map.size.x; x++) {
-      var tile = map.getTile(x, y);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const tile = map.getTile(x, y);
+      const numElements = tile.numElements;
 
-      // Iterate over all elements on the tile
-      for (var i = 0; i < tile.numElements; i++) {
-        var element = tile.getElement(i);
-
-        // If the element is a track element belonging to the given ride, add it to the array
-        if (element.type === "track" && element.ride === ride.id) {
-          elements.push({
-            position: { x: x * 32, y: y * 32, z: element.baseZ },
-            element: element,
-          });
+      for (let i = 0; i < numElements; i++) {
+        const element = tile.getElement(i);
+        if (element.type === "track" && element.ride === rideId) {
+          elements.push({ key: getElementKey(x, y, element), element });
         }
       }
     }
   }
 
   return elements;
+}
+
+/**
+ * Coordinates alone aren't unique, as diagonal track pieces can share a tile at the same height
+ */
+function getElementKey(x: number, y: number, element: TrackElement): string {
+  return [
+    x,
+    y,
+    element.baseZ,
+    element.direction,
+    element.trackType,
+    element.sequence,
+  ].join();
 }
