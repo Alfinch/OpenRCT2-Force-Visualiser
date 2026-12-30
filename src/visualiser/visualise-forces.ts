@@ -1,86 +1,100 @@
 import { onNextTick } from "../helpers/misc";
-import {
-  getForceColourSchemes,
-  paintTrackPiece,
-  replaceRideColours,
-} from "../helpers/paint";
 import { VisualisationSettings } from "../models";
-import { ForceLevel } from "./force-level";
+import { ForceLine } from "./force-line";
 import { getForceLevel } from "./get-force-level";
+import { GreyTrack } from "./grey-track";
+import { TrainPath } from "./train-path";
+
+/** Set for actions which show a preview of a track piece, rather than building it */
+const GHOST_FLAG = 1 << 6;
+
+export interface Visualisation extends IDisposable {
+  /** Must be called regularly, even if the game is paused */
+  update(): void;
+}
 
 /**
- * Colour the track of a ride by the highest forces experienced by the front car of each train
- * @returns A disposable which stops the visualisation and restores the original colours of the ride
+ * Draw a line along the track of a ride, coloured by the highest forces experienced by the front car of each train
+ * @returns The visualisation, which removes the line when disposed
  */
-export function visualiseForces(settings: VisualisationSettings): IDisposable {
-  const { selectedRide: ride, thresholds, visualisationMode } = settings;
-  const forceLevels: { [trackPieceKey: string]: ForceLevel } = {};
+export function visualiseForces(
+  settings: VisualisationSettings
+): Visualisation {
+  const { selectedRide: ride, colours, thresholds, visualisationMode } =
+    settings;
+  const line = new ForceLine(colours, settings.dotSpacing);
+  const trainPath = new TrainPath(ride);
+  const greyTrack = colours.greyTrack ? new GreyTrack(ride) : null;
+  greyTrack?.apply(true);
 
-  // The colours which aren't currently shown: the original colours while visualising, and the visualisation while
-  // the original colours are temporarily restored
-  let hiddenColours = replaceRideColours(
-    ride,
-    {
-      colourSchemes: getForceColourSchemes(settings.colours),
-      elementColourSchemes: {},
-    },
-    0
-  );
-  let visualising = true;
-
-  function setVisualising(value: boolean) {
-    // The ride may have been demolished
-    if (visualising !== value && map.getRide(ride.id) != null) {
-      hiddenColours = replaceRideColours(ride, hiddenColours);
-      visualising = value;
-    }
-  }
+  let trainIds = ride.vehicles.join();
+  let trackEdited = false;
 
   function updateTrain(carId: number) {
     const car = map.getEntity(carId) as Car | null;
-    const location = car?.trackLocation;
-    if (car == null || location == null) {
+    if (car?.trackLocation == null) {
       return;
     }
 
-    const forceLevel = getForceLevel(
-      car.gForces,
-      thresholds,
-      visualisationMode
+    line.extend(
+      carId,
+      trainPath.getPosition(car),
+      getForceLevel(car.gForces, thresholds, visualisationMode)
     );
-    const { x, y, z, direction, trackType } = location;
-    const key = [x, y, z, direction, trackType].join();
-
-    if (forceLevel > (forceLevels[key] ?? 0)) {
-      forceLevels[key] = forceLevel;
-      paintTrackPiece(location, forceLevel);
-    }
   }
 
   const tickHook = context.subscribe("interval.tick", () => {
-    if (visualising) {
-      // Trains are replaced when the ride is closed and reopened, so look them up every time
-      ride.vehicles.forEach(updateTrain);
+    // Trains are replaced when the ride is closed and reopened, so look them up every time
+    const trains = ride.vehicles;
+    const newTrainIds = trains.join();
+    if (newTrainIds !== trainIds) {
+      trainIds = newTrainIds;
+      if (trackEdited && trains.length > 0) {
+        // The old line may not follow the track any more
+        trackEdited = false;
+        line.clear();
+      }
+    }
+
+    trains.forEach(updateTrain);
+    line.update();
+  });
+
+  // Trains can't run while the track is being edited, so keep showing the line until the ride is next tested
+  const actionHook = context.subscribe("action.execute", (e) => {
+    const { flags } = e.args as GameActionArgs;
+    if (
+      (e.action === "trackplace" || e.action === "trackremove") &&
+      !((flags ?? 0) & GHOST_FLAG)
+    ) {
+      trackEdited = true;
     }
   });
 
   // Make sure the visualisation never ends up in a saved game
   let disposed = false;
   const saveHook = context.subscribe("map.save", () => {
-    setVisualising(false);
+    line.setVisible(false);
+    greyTrack?.restore(false);
     onNextTick(() => {
       if (!disposed) {
-        setVisualising(true);
+        line.setVisible(true);
+        greyTrack?.apply(false);
       }
     });
   });
 
   return {
+    update() {
+      line.updateView();
+    },
     dispose() {
       disposed = true;
       tickHook?.dispose();
+      actionHook?.dispose();
       saveHook?.dispose();
-      setVisualising(false);
+      line.dispose();
+      greyTrack?.restore(true);
     },
   };
 }

@@ -107,7 +107,10 @@ export function openVisualiseWindow(
         }),
       ]),
     ],
-    onUpdate: refreshTrains,
+    onUpdate: () => {
+      refreshTrains();
+      visualisation.update();
+    },
     onClose: () => {
       demolishHook?.dispose();
       visualisation.dispose();

@@ -1,6 +1,6 @@
 # Force Visualiser plugin for OpenRCT2
 
-A plugin for OpenRCT2 which visualises G forces of tracked rides by colouring the track
+A plugin for OpenRCT2 which visualises G forces of tracked rides by drawing indicators along the track
 
 ## How to use
 
@@ -8,6 +8,7 @@ A plugin for OpenRCT2 which visualises G forces of tracked rides by colouring th
 - Once in the game, open the plugin by selecting "Force visualiser" under the map icon menu.
 - Choose a ride you'd like to visualise forces for
 - Click "Visualise forces"!
+- To visualise several rides at once, choose another ride and click it again
 
 ## Screenshots
 
@@ -16,7 +17,7 @@ A plugin for OpenRCT2 which visualises G forces of tracked rides by colouring th
 
 ## Video
 
-[![Thumbnail of a video of the plugin in use](https://img.youtube.com/vi/53lJh-LHv_U/0.jpg)](https://www.youtube.com/watch?v=53lJh-LHv_U)
+[A short video demoing the plugin in action](https://youtu.be/9qksmyJo4nI)
 
 ## Thanks
 

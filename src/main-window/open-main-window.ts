@@ -1,6 +1,7 @@
 import {
   LayoutDirection,
   OpenWindow,
+  Store,
   button,
   checkbox,
   colourPicker,
@@ -18,10 +19,11 @@ import { visualisationModes, VisualisationSettings } from "../models";
 import { MainWindowController } from "./main-window-controller";
 
 export function openMainWindow(
-  settings: VisualisationSettings | undefined,
-  onVisualise: (settings: VisualisationSettings) => void
+  visualisedRideIds: Store<number[]>,
+  onVisualise: (settings: VisualisationSettings) => void,
+  onStopAll: () => void
 ): OpenWindow {
-  const controller = new MainWindowController(settings);
+  const controller = new MainWindowController(visualisedRideIds);
 
   return window({
     title: "Force visualiser",
@@ -40,7 +42,7 @@ export function openMainWindow(
         selectedIndex: twoway(controller.visualisationModeIndex),
       }),
       groupbox({
-        text: "Colours",
+        text: "Appearance",
         direction: LayoutDirection.Vertical,
         content: [
           horizontal([
@@ -57,9 +59,19 @@ export function openMainWindow(
             }),
             label({ text: "Excessive" }),
           ]),
+          horizontal([
+            label({ text: "Dot spacing" }),
+            spinner({
+              value: twoway(controller.dotSpacing),
+              // From almost touching to three quarters of a tile
+              minimum: 6,
+              maximum: 24,
+              step: 2,
+            }),
+          ]),
           checkbox({
-            text: "Hide supports",
-            isChecked: twoway(controller.colours.hideSupports),
+            text: "Grey out track",
+            isChecked: twoway(controller.colours.greyTrack),
           }),
         ],
       }),
@@ -161,6 +173,12 @@ export function openMainWindow(
           controller.selectedRideIndex,
           (selectedRide) => selectedRide === -1
         ),
+      }),
+      button({
+        text: "Stop all",
+        height: 21,
+        onClick: onStopAll,
+        disabled: compute(visualisedRideIds, (ids) => ids.length === 0),
       }),
       button({
         text: "Reset to defaults",

@@ -30,8 +30,8 @@ export class ForceThresholdsController implements IDisposable {
   private forceThresholds: Store<ForceThresholds>;
   private unsubscribe: () => void;
 
-  constructor(initialValues?: Partial<ForceThresholds>) {
-    // Initial values override saved values, and saved values override defaults
+  constructor() {
+    // Saved values override defaults
     const savedValues = context.sharedStorage.get<Partial<ForceThresholds>>(
       SAVED_FORCE_THRESHOLDS_KEY
     );
@@ -40,12 +40,10 @@ export class ForceThresholdsController implements IDisposable {
     this.moderate = new ForceThresholdController({
       ...defaultValues.moderate,
       ...savedValues?.moderate,
-      ...initialValues?.moderate,
     });
     this.excessive = new ForceThresholdController({
       ...defaultValues.excessive,
       ...savedValues?.excessive,
-      ...initialValues?.excessive,
     });
 
     // Create a computed store that combines the individual stores
