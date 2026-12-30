@@ -1,6 +1,6 @@
 import {
   LayoutDirection,
-  WindowTemplate,
+  OpenWindow,
   button,
   checkbox,
   colourPicker,
@@ -20,11 +20,11 @@ import { MainWindowController } from "./main-window-controller";
 export function openMainWindow(
   visualisationSettings: VisualisationSettings | null,
   onClose: (
-    window: WindowTemplate,
+    window: OpenWindow,
     visualisationSettings: VisualisationSettings
   ) => void,
   onVisualise: (
-    window: WindowTemplate,
+    window: OpenWindow,
     visualisationSettings: VisualisationSettings
   ) => void
 ) {
@@ -36,7 +36,7 @@ export function openMainWindow(
 
   const controller = new MainWindowController(visualisationSettings ?? {});
 
-  const mainWindow = window({
+  const mainWindow: OpenWindow = window({
     title: "Force visualiser",
     width: 280,
     height: "auto",
@@ -187,7 +187,5 @@ export function openMainWindow(
       onClose(mainWindow, controller.getModel());
       controller.dispose();
     },
-  });
-
-  mainWindow.open();
+  }).open();
 }

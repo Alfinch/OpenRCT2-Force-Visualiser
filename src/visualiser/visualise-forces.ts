@@ -25,6 +25,11 @@ export function visualiseForces(settings: VisualisationSettings): IDisposable {
 
   const interval = context.subscribe("interval.tick", () => {
     cars.forEach((car) => {
+      // These are null if the car no longer exists, e.g. because the ride was closed or demolished
+      if (car.gForces == null || car.trackLocation == null) {
+        return;
+      }
+
       let forceLevel = getForceLevel(
         car.gForces,
         settings.thresholds,
@@ -75,7 +80,7 @@ export function visualiseForces(settings: VisualisationSettings): IDisposable {
 
   return <IDisposable>{
     dispose() {
-      interval.dispose();
+      interval?.dispose();
       restoreColourSchemes(settings.selectedRide);
     },
   };

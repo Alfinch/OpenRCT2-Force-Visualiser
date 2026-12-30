@@ -1,14 +1,10 @@
 /**
- * Perform an action on the next game tick, or on the next event loop if the game is paused.
+ * Perform an action as soon as the current callback has finished, even if the game is paused.
+ *
+ * This deliberately uses a timeout rather than an "interval.tick" subscription, as some versions of
+ * OpenRCT2 can crash if hooks are subscribed to or disposed of from within a hook callback.
  * @param action The action to perform.
- * */
+ */
 export function onNextTick(action: () => void): void {
-  const handler = () => {
-    action();
-    tickInterval.dispose();
-    context.clearTimeout(timeout);
-  };
-
-  const tickInterval = context.subscribe("interval.tick", handler);
-  const timeout = context.setTimeout(handler, 0);
+  context.setTimeout(action, 0);
 }

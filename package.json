@@ -9,6 +9,7 @@
     "build:dev": "rollup --config rollup.config.js"
   },
   "devDependencies": {
+    "@openrct2/types": "0.5.8-dev.132.20261224181211",
     "@rollup/plugin-node-resolve": "^15.0.1",
     "@rollup/plugin-terser": "^0.4.0",
     "@rollup/plugin-typescript": "^11.0.0",
@@ -19,6 +20,6 @@
   "dependencies": {
     "@types/lodash-es": "^4.17.12",
     "lodash-es": "^4.17.21",
-    "openrct2-flexui": "^0.1.0-prerelease.17"
+    "openrct2-flexui": "0.1.0-prerelease.23"
   }
 }

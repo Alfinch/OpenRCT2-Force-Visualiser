@@ -14,10 +14,10 @@
 		"outDir": "out",
 		"strict": true,
 		"target": "es5",
-		"lib": [ "es5" ]
+		"lib": [ "es5" ],
+		"types": [ "@openrct2/types" ]
 	},
 	"include": [
-		"./lib/**/*.ts",
 		"./src/**/*.ts",
 	],
 	"noEmit": true

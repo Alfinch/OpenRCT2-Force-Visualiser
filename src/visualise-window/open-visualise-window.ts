@@ -9,7 +9,7 @@ import {
   horizontal,
   button,
 } from "openrct2-flexui";
-import { getTrain, lowercaseFirstLetter } from "../helpers/misc";
+import { getTrain, lowercaseFirstLetter, onNextTick } from "../helpers/misc";
 import { VisualisationSettings } from "../models";
 import { visualiseForces } from "../visualiser";
 
@@ -23,7 +23,8 @@ export function openVisualiseWindow(
     "action.execute",
     (e: GameActionEventArgs) => {
       if (e.action === "ridedemolish") {
-        visualiseWindow.close();
+        // Closing the window disposes of this hook, which isn't safe to do from inside its own callback
+        onNextTick(() => visualiseWindow.close());
       }
     }
   );
@@ -111,10 +112,8 @@ export function openVisualiseWindow(
     ],
     onClose: () => {
       interval.dispose();
-      eventListener.dispose();
+      eventListener?.dispose();
       onClose(settings);
     },
-  });
-
-  visualiseWindow.open();
+  }).open();
 }
